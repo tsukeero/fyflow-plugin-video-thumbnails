@@ -594,9 +594,64 @@ const videoFilesOutput = {
   ],
 };
 
+const thumbInfoSettings = {
+  type: "object",
+  properties: {
+    pathKey: keyPath(
+      "Where the image's path is in the Task input when it is not a path itself, such as `path` or `file.path`; left empty, `path`",
+    ),
+  },
+  additionalProperties: false,
+};
+
+const thumbInfoInput = {
+  type: ["string", "object"],
+  description:
+    "The image: an absolute path, or an object with its path at `path` (or the Node's `pathKey`), such as a `VideoThumbnail` result or a frame of `ExtractFrames` in a map",
+  properties: { path: { type: "string", description: "the image's absolute path" } },
+  examples: [`${EXAMPLE_FRAMES_FOLDER}/frame_001.jpg`],
+};
+
+const thumbInfoOutput = {
+  type: "object",
+  required: ["path", "found"],
+  properties: {
+    path: { type: "string", description: "the image's path" },
+    found: {
+      type: "boolean",
+      description: "whether it has the service's metadata: route on it with `outcome.result.found`",
+    },
+    metadata: {
+      type: "object",
+      description:
+        "the JSON the service wrote into the JPEG's comment, as it wrote it (snake_case): a thumbnail's `video`, `fingerprint`, `duration`, `size` and `frames`; a frame's `video`, `fingerprint`, `duration`, `index` and its timestamps (`timestamp_requested` and `timestamp_actual`, or `scene`, `target` and `timestamp` for a scene's frame)",
+    },
+    reason: { type: "string", description: "why it has none" },
+  },
+  examples: [
+    {
+      path: `${EXAMPLE_FRAMES_FOLDER}/frame_001.jpg`,
+      found: true,
+      metadata: {
+        video: EXAMPLE_VIDEO,
+        fingerprint: EXAMPLE_FINGERPRINT,
+        duration: 754.2,
+        index: 1,
+        timestamp_requested: 502.8,
+        timestamp_actual: 502.8,
+      },
+    },
+    {
+      path: `${EXAMPLE_FOLDER}/cover.png`,
+      found: false,
+      reason: "a PNG: the service writes no metadata into PNGs",
+    },
+  ],
+};
+
 export default definePlugin({
   id: "fyflow-ext.video-thumbnail",
-  version: "0.4.5",
+  version: "0.5.0",
   // The service is downloaded into it on first use (./release.ts), and thumbnails go into it unless a Task or its
   // Profile says where (./data.ts); the Plugin's Data dialog lists both, for a person to delete.
   dataDir: true,
@@ -634,6 +689,12 @@ export default definePlugin({
       settingsSchema: isVideoSettings,
       inputSchema: isVideoInput,
       outputSchema: isVideoOutput,
+    },
+    thumbInfo: {
+      url: "./thumb-info.worker.ts",
+      settingsSchema: thumbInfoSettings,
+      inputSchema: thumbInfoInput,
+      outputSchema: thumbInfoOutput,
     },
   },
   nodeTypes: {
@@ -686,6 +747,14 @@ export default definePlugin({
       inline: true,
       icon: "filter",
       description: "Says whether one file is a video, for its Edges to route on.",
+    },
+    GetThumbInfo: {
+      worker: "thumbInfo",
+      // Reads the first few hundred KiB of one image, as IsVideo reads a file's first bytes: inline, in no group.
+      inline: true,
+      icon: "info",
+      description:
+        "Reads the metadata the thumbnail service wrote into a thumbnail or frame: the video, its fingerprint, the timestamps.",
     },
   },
 });

@@ -8,6 +8,7 @@ import { FRAMES } from "../data.ts";
 import ExtractFrames, { type FramesManifest, type FramesResult, framesRequestOf } from "../frames.worker.ts";
 import { installedExecutable } from "../release.ts";
 import { TEST_DATA_DIR } from "../scripts/fetch-service.ts";
+import GetThumbInfo from "../thumb-info.worker.ts";
 import { ROOTS } from "./roots.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -122,6 +123,31 @@ describe.skipIf(!fetched)("ExtractFrames (needs `pnpm fetch-service`)", () => {
       { path: join(result.folder, "frame_001.jpg"), index: 1, requested: 4, actual: expect.any(Number) },
     ]);
     expect(result.missing).toEqual([]);
+  });
+
+  it("makes frames GetThumbInfo reads the service's metadata from", async () => {
+    const result = await run({
+      selection: { mode: "timestamps", timestamps: [2, 4] },
+      width: 160,
+      lists: "result",
+    });
+    const frame = result.frames?.[1];
+    const info = await new GetThumbInfo().run(
+      { settings: { profile: {}, roots: ROOTS }, input: frame },
+      context(),
+    );
+    expect(info).toEqual({
+      path: frame?.path,
+      found: true,
+      metadata: expect.objectContaining({
+        video,
+        duration: 6,
+        index: 1,
+        timestamp_requested: 4,
+        timestamp_actual: frame?.actual,
+        fingerprint: result.fingerprint,
+      }),
+    });
   });
 
   it("reuses the folder made before for the same video and options, unless told to overwrite", async () => {

@@ -16,6 +16,7 @@ const FILES = [
   "folder-job.ts",
   "video-files.worker.ts",
   "is-video.worker.ts",
+  "thumb-info.worker.ts",
   "formats.ts",
   "options.ts",
   "output.ts",

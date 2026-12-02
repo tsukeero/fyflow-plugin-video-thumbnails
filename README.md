@@ -24,6 +24,7 @@ them, where it really leads (a link out of a root is refused):
 | `ExtractFrames`, `DetectScenes` | As `VideoThumbnail`, with their own `frames` and `scenes` folders. |
 | `VideoFiles` | `read` on each file, when `checkContent` is on. A file out of reach is left out, with the reason `out of reach: …`; with no Allowed roots at all, the Task fails. |
 | `IsVideo` | `read` on the file, when `checkContent` is on. A file out of reach fails the Task: it is the Profile to fix, not a file that is no video. |
+| `GetThumbInfo` | `read` on the image. An image out of reach fails the Task. |
 
 The Profile's own fields (`executablePath`, `fontFile`) are not checked: only a Profile sets them.
 
@@ -258,6 +259,26 @@ in a listing are left out, and so are files that can't be read.
 Neither decodes anything: each reads at most 512 bytes of a file. `VideoFiles` reads 16 files at a time and takes
 one slot of the `disk` group while it runs. `IsVideo` takes none, since one small read per item shouldn't wait
 behind copies.
+
+## Reading a thumbnail's metadata: `GetThumbInfo`
+
+The service writes JSON metadata into every JPEG it makes, in the image's comment (COM) segment. `GetThumbInfo`
+reads it back, for a Flow that has an image but not the result that made it: a folder of thumbnails from an earlier
+Run, or a frame in a `map` over a listing. The image is the Task input when it is a path, else the path at `pathKey`
+in it (`path` unless set), so a `VideoThumbnail` result or an `ExtractFrames` frame fits as it is.
+
+It hands on `{ path, found, metadata?, reason? }`, with `metadata` as the service wrote it (snake_case):
+
+- a thumbnail: `video`, `fingerprint`, `duration`, `size`, and `frames` with each frame's `timestamp_requested`,
+  `timestamp_actual` and `rect`;
+- an `ExtractFrames` frame: `video`, `fingerprint`, `duration`, `index`, `timestamp_requested` and
+  `timestamp_actual`;
+- a `DetectScenes` frame: `video`, `fingerprint`, `duration`, `index`, `scene`, `target` and `timestamp`.
+
+`video` is absent when the service ran with `--no-path-meta`, and `fingerprint` for output made before
+thumbs-collage 0.2.0. An image without the metadata is a result, not a failure: `found` is `false`, with the
+`reason` (not a JPEG, a PNG, which carries none, or a JPEG the service didn't make), so route on
+`outcome.result.found`. It reads at most the first 256 KiB of the image, and takes no `disk` slot.
 
 ## Its data directory
 

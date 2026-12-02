@@ -77,7 +77,7 @@ describe("the Plugin's declarations", () => {
   });
 
   it("has input schemas that take every input its Workers take, as fyflow holds a Run's input to them", () => {
-    const { thumbnail, frames, scenes, videoFiles, isVideo } = plugin.workers as Record<
+    const { thumbnail, frames, scenes, videoFiles, isVideo, thumbInfo } = plugin.workers as Record<
       string,
       { inputSchema: Record<string, unknown> }
     >;
@@ -103,6 +103,9 @@ describe("the Plugin's declarations", () => {
     fits(isVideo?.inputSchema, "D:/a.mp4");
     fits(isVideo?.inputSchema, entry);
     fits(isVideo?.inputSchema, { file: { path: "D:/a.mp4" } }); // `pathKey: "file.path"`
+    fits(thumbInfo?.inputSchema, "D:/a.jpg");
+    fits(thumbInfo?.inputSchema, { path: "D:/a.jpg", video: "D:/a.mp4", reused: false }); // a VideoThumbnail result
+    fits(thumbInfo?.inputSchema, { path: "D:/f/frame_000.jpg", index: 0, requested: 1, actual: 1 }); // a frame
   });
 
   it("lets fyflow refuse a Flow whose settings are wrong before it runs", () => {
